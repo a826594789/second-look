@@ -19,7 +19,8 @@ const RED = '#e8546a';
 const GREEN = '#3e9a62';
 
 export const BUTTONS = {
-  bank: { x: CENTER_X, y: 452, w: CENTER_W, h: 52 },
+  // v2: the priced BANK NOW box itself is the button (no duplicate big button)
+  bank: { x: CENTER_X + 10, y: PANEL_Y + 234, w: CENTER_W - 20, h: 50 },
   hint: { x: CENTER_X, y: 512, w: 80, h: 34 },
   atlas: { x: CENTER_X + 88, y: 512, w: 80, h: 34 },
   next: { x: 520, y: 470, w: 240, h: 54 },
@@ -102,13 +103,17 @@ function drawMarkers(ctx, state, originX) {
 
 function drawPanels(ctx, state) {
   const fade = currentFade(state);
-  for (const [originX, side, label] of [[LEFT_X, 'left', 'THE PICTURE'], [RIGHT_X, 'right', 'THE SECOND LOOK']]) {
+  const left = remainingCount(state);
+  for (const [originX, side, label, size] of [
+    [LEFT_X, 'left', 'ORIGINAL  ←→', 16],
+    [RIGHT_X, 'right', `CHANGED · ${left} LEFT`, 21],
+  ]) {
     ctx.save();
     ctx.translate(originX, PANEL_Y);
     paintPanel(ctx, state.scene, side, fade);
     ctx.restore();
-    panelBox(ctx, originX + PANEL_W / 2 - 84, PANEL_Y + PANEL_H - 36, 168, 26, 'rgba(29,24,48,0.82)');
-    text(ctx, label, originX + PANEL_W / 2, PANEL_Y + PANEL_H - 22, 14, PAPER, 'center', 'bold', 'system-ui, sans-serif');
+    panelBox(ctx, originX + PANEL_W / 2 - 118, PANEL_Y + PANEL_H - 40, 236, 32, 'rgba(29,24,48,0.88)', side === 'right' ? GOLD : null);
+    text(ctx, label, originX + PANEL_W / 2, PANEL_Y + PANEL_H - 23, size, side === 'right' ? '#ffdf6b' : PAPER, 'center', 'bold', 'system-ui, sans-serif');
     drawMarkers(ctx, state, originX);
   }
   // keyboard reticle
@@ -152,16 +157,21 @@ function drawChainColumn(ctx, state) {
   text(ctx, `fade ${Math.round(currentFade(state) * 100)}% · combo x${state.combo}`, cx, PANEL_Y + 220, 13, '#cfc6e8', 'center', 'normal', 'system-ui, sans-serif');
   // priced choice
   const nextFind = richestUnfoundBase(state) * chainMultiplier(state.link + 1);
-  panelBox(ctx, CENTER_X + 10, PANEL_Y + 234, CENTER_W - 20, 50, '#173d2a', GREEN);
-  text(ctx, 'BANK NOW', cx, PANEL_Y + 248, 14, '#a8e6c0', 'center', 'bold', 'system-ui, sans-serif');
-  text(ctx, formatScore(state.pot), cx, PANEL_Y + 270, 25, '#fff', 'center');
+  // v2: priced choice boxes are the controls — BANK NOW box is clickable [B]
+  panelBox(ctx, CENTER_X + 10, PANEL_Y + 234, CENTER_W - 20, 50, '#1d5c38', '#7ee2a8');
+  text(ctx, '▶ BANK NOW [B]', cx, PANEL_Y + 248, 15, '#c8f5d8', 'center', 'bold', 'system-ui, sans-serif');
+  text(ctx, formatScore(state.pot), cx, PANEL_Y + 270, 27, '#fff', 'center');
   panelBox(ctx, CENTER_X + 10, PANEL_Y + 290, CENTER_W - 20, 50, '#4a2c14', GOLD);
-  text(ctx, 'KEEP LOOKING', cx, PANEL_Y + 303, 14, '#ffd9a0', 'center', 'bold', 'system-ui, sans-serif');
+  text(ctx, 'KEEP LOOKING ↓', cx, PANEL_Y + 303, 14, '#ffd9a0', 'center', 'bold', 'system-ui, sans-serif');
   text(ctx, `+${formatScore(nextFind)}`, cx, PANEL_Y + 324, 22, '#fff', 'center');
-  // buttons
-  const b = BUTTONS.bank;
-  panelBox(ctx, b.x, b.y, b.w, b.h, GREEN);
-  text(ctx, 'BANK  [B]', cx, b.y + b.h / 2 + 1, 20, '#fff', 'center', 'bold', 'system-ui, sans-serif');
+  // v2: freed space becomes a loud red fade / pot-at-risk loss bar
+  const fadePct = Math.round(currentFade(state) * 100);
+  panelBox(ctx, CENTER_X + 10, PANEL_Y + 346, CENTER_W - 20, 46, '#3d1420', RED);
+  text(ctx, `⚠ FADING ${fadePct}%`, cx, PANEL_Y + 357, 15, '#ffb3c0', 'center', 'bold', 'system-ui, sans-serif');
+  panelBox(ctx, CENTER_X + 18, PANEL_Y + 368, CENTER_W - 36, 10, '#171233');
+  ctx.fillStyle = RED;
+  ctx.beginPath(); ctx.roundRect(CENTER_X + 18, PANEL_Y + 368, (CENTER_W - 36) * Math.min(1, currentFade(state) / 0.25), 10, 5); ctx.fill();
+  text(ctx, 'fade-out loses the pot', cx, PANEL_Y + 386, 11, '#ffb3c0', 'center', 'italic');
   panelBox(ctx, BUTTONS.hint.x, BUTTONS.hint.y, BUTTONS.hint.w, BUTTONS.hint.h, '#352f5e', '#6a62a8');
   text(ctx, 'HINT [H]', BUTTONS.hint.x + 40, BUTTONS.hint.y + 18, 13, PAPER, 'center', 'bold', 'system-ui, sans-serif');
   panelBox(ctx, BUTTONS.atlas.x, BUTTONS.atlas.y, BUTTONS.atlas.w, BUTTONS.atlas.h, '#352f5e', '#6a62a8');

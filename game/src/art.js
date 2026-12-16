@@ -19,7 +19,7 @@ function line(ctx, x1, y1, x2, y2, stroke, w = 2) {
   ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
 }
 
-export function paintBackdrop(ctx, theme, w, h, seed) {
+export function paintBackdrop(ctx, theme, w, h, seed, density = 1) {
   const rand = seededRandom(seed);
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, theme.sky[0]);
@@ -27,7 +27,7 @@ export function paintBackdrop(ctx, theme, w, h, seed) {
   grad.addColorStop(1, theme.sky[2]);
   ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
   // paper stars / dust
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < Math.round(70 * density); i++) {
     const x = rand() * w, y = rand() * h * 0.55, r = 0.8 + rand() * 1.8;
     ctx.globalAlpha = 0.35 + rand() * 0.6;
     circle(ctx, x, y, r, '#fff6dd');
@@ -70,10 +70,40 @@ export function paintBackdrop(ctx, theme, w, h, seed) {
       if (sx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
     }
     ctx.stroke();
-    for (let sx = 24; sx < w; sx += 52) {
+    for (let sx = 24; sx < w; sx += Math.round(52 / density)) {
       const sy = 18 + row * 34 + Math.sin(sx / w * Math.PI * 2 + row) * 12 + sx / w * 10;
       circle(ctx, sx, sy + 7, 4.5, row ? '#ff9a6a' : '#ffd27a');
       circle(ctx, sx, sy + 7, 8, 'rgba(255,210,122,0.16)');
+    }
+  }
+  // v2 density pass (first scene): bunting, confetti dots, ground sparkle —
+  // same seed on both panels, so the backdrop stays identical left/right.
+  if (density > 1) {
+    const cols = ['#e8546a', '#ffb347', '#7ac47a', '#8ab4d8', '#ff8ab0', '#ffd27a'];
+    for (let row = 0; row < 2; row++) {
+      const baseY = 96 + row * 128;
+      ctx.strokeStyle = 'rgba(20,16,40,0.55)'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let sx = 0; sx <= w; sx += 16) {
+        const sy = baseY + Math.sin(sx / w * Math.PI * 2 + row * 1.7) * 14;
+        if (sx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+      for (let sx = 14, i = 0; sx < w; sx += 34, i++) {
+        const sy = baseY + Math.sin(sx / w * Math.PI * 2 + row * 1.7) * 14;
+        poly(ctx, [[sx - 8, sy], [sx + 8, sy], [sx, sy + 17]], cols[(i + row * 3) % cols.length]);
+      }
+    }
+    for (let i = 0; i < 90; i++) {
+      const x = rand() * w, y = h * 0.3 + rand() * h * 0.68;
+      ctx.globalAlpha = 0.35 + rand() * 0.5;
+      circle(ctx, x, y, 1.2 + rand() * 2.4, cols[Math.floor(rand() * cols.length)]);
+    }
+    ctx.globalAlpha = 1;
+    for (let gx = 8; gx < w; gx += 26) {
+      const gy = h * 0.86 + rand() * h * 0.1;
+      line(ctx, gx, gy, gx - 3, gy - 9, 'rgba(255,246,221,0.5)', 1.8);
+      line(ctx, gx + 5, gy, gx + 8, gy - 8, 'rgba(255,246,221,0.4)', 1.8);
     }
   }
 }
@@ -457,7 +487,7 @@ export function paintPanel(ctx, scene, side, fade) {
   const theme = scene.theme;
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, 520, 452); ctx.clip();
-  paintBackdrop(ctx, theme, 520, 452, 500 + scene.index * 131);
+  paintBackdrop(ctx, theme, 520, 452, 500 + scene.index * 131, scene.index === 0 ? 1.35 : 1);
   const list = side === 'left' ? scene.objects : scene.rightObjects;
   const sorted = [...list].sort((a, b) => a.y - b.y);
   for (const obj of sorted) drawObject(ctx, obj);
